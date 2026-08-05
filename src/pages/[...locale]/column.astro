@@ -1,0 +1,39 @@
+---
+import { getCollection } from "astro:content";
+import { getRelativeLocaleUrl } from "astro:i18n";
+import config, { monolocale } from "$config";
+import Base from "$layouts/Base.astro";
+import Time from "$lib/time";
+import i18nit from "$i18n";
+
+export async function getStaticPaths() {
+	return config.i18n.locales.map(locale => ({ params: { locale: config.i18n.defaultLocale === locale ? undefined : locale } }));
+}
+
+const { locale = config.i18n.defaultLocale } = Astro.params;
+const t = i18nit(locale);
+const notes = (await getCollection("note", note => !note.data.draft && (monolocale || note.id.split("/")[0] === locale)))
+	.sort((a, b) => b.data.timestamp.getTime() - a.data.timestamp.getTime());
+
+const columns = Object.entries(Object.groupBy(notes, note => note.data.series || t("column.uncategorized")));
+---
+
+<Base title={t("navigation.column")} {locale}>
+	<main class="flex flex-col gap-10 grow">
+		<h1 class="sr-only">{t("navigation.column")}</h1>
+		{columns.map(([name, entries]) => (
+			<section>
+				<h2 class="mb-3">{name}</h2>
+				<ul class="flex flex-col gap-3 list-none p-0">
+					{entries?.map(note => (
+						<li class="flex flex-col gap-1">
+							<a class="font-semibold link" href={getRelativeLocaleUrl(locale, `/note/${monolocale ? note.id : note.id.split("/").slice(1).join("/")}`)}>{note.data.title}</a>
+							{note.data.description && <p class="m-0 text-secondary">{note.data.description}</p>}
+							<time class="text-xs text-secondary font-mono" datetime={note.data.timestamp.toISOString()}>{Time.toString(note.data.timestamp)}</time>
+						</li>
+					))}
+				</ul>
+			</section>
+		))}
+	</main>
+</Base>

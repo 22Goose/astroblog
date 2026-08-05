@@ -1,112 +1,50 @@
-import mdx from '@astrojs/mdx'
-import partytown from '@astrojs/partytown'
-import sitemap from '@astrojs/sitemap'
-import Compress from 'astro-compress'
-import { defineConfig } from 'astro/config'
-import rehypeKatex from 'rehype-katex'
-import rehypeMermaid from 'rehype-mermaid'
-import rehypeSlug from 'rehype-slug'
-import remarkDirective from 'remark-directive'
-import remarkMath from 'remark-math'
-import UnoCSS from 'unocss/astro'
-import { base, defaultLocale, themeConfig } from './src/config'
-import { langMap } from './src/i18n/config'
-import { rehypeCodeCopyButton } from './src/plugins/rehype-code-copy-button.mjs'
-import { rehypeExternalLinks } from './src/plugins/rehype-external-links.mjs'
-import { rehypeHeadingAnchor } from './src/plugins/rehype-heading-anchor.mjs'
-import { rehypeImageProcessor } from './src/plugins/rehype-image-processor.mjs'
-import { remarkContainerDirectives } from './src/plugins/remark-container-directives.mjs'
-import { remarkLeafDirectives } from './src/plugins/remark-leaf-directives.mjs'
-import { remarkReadingTime } from './src/plugins/remark-reading-time.mjs'
-
-const { url: site } = themeConfig.site
-const { imageHostURL } = themeConfig.preload ?? {}
-const imageConfig = imageHostURL
-  ? { image: { domains: [imageHostURL], remotePatterns: [{ protocol: 'https' }] } }
-  : {}
+// @ts-check
+import { defineConfig } from "astro/config";
+import yaml from "@rollup/plugin-yaml";
+import mdx from "@astrojs/mdx";
+import sitemap from "@astrojs/sitemap";
+import svelte from "@astrojs/svelte";
+import tailwindcss from "@tailwindcss/vite";
+import swup from "@swup/astro";
+import GFM from "remark-gfm";
+import ins from "remark-ins";
+import mark from "remark-flexible-markers";
+import CJK from "remark-cjk-friendly";
+import CJKStrikethrough from "remark-cjk-friendly-gfm-strikethrough";
+import math from "remark-math";
+import gemoji from "remark-gemoji";
+import footnote from "remark-footnotes-extra";
+import { remarkExtendedTable as table, extendedTableHandlers as tableHandler } from "remark-extended-table";
+import { rehypeHeadingIds as ids } from "@astrojs/markdown-remark";
+import anchor from "rehype-autolink-headings";
+import links from "rehype-external-links";
+import katex from "rehype-katex";
+import sectionize from "@hbsnow/rehype-sectionize";
+import reading from "./src/lib/reading";
+import siteConfig from "./site.config";
 
 export default defineConfig({
-  site,
-  base,
-  trailingSlash: 'always', // Not recommended to change
-  prefetch: {
-    prefetchAll: true,
-    defaultStrategy: 'viewport', // hover, tap, viewport, load
-  },
-  ...imageConfig,
-  i18n: {
-    locales: Object.entries(langMap).map(([path, codes]) => ({
-      path,
-      codes: [...codes] as [string, ...string[]],
-    })),
-    defaultLocale,
-  },
-  integrations: [
-    UnoCSS({
-      injectReset: true,
-    }),
-    mdx(),
-    partytown({
-      config: {
-        forward: ['dataLayer.push', 'gtag'],
-      },
-    }),
-    sitemap(),
-    Compress({
-      CSS: true,
-      HTML: true,
-      Image: false,
-      JavaScript: true,
-      SVG: false,
-    }),
-  ],
-  markdown: {
-    remarkPlugins: [
-      remarkDirective,
-      remarkMath,
-      remarkContainerDirectives,
-      remarkLeafDirectives,
-      remarkReadingTime,
-    ],
-    rehypePlugins: [
-      rehypeKatex,
-      [rehypeMermaid, { strategy: 'pre-mermaid' }],
-      rehypeSlug,
-      rehypeHeadingAnchor,
-      rehypeImageProcessor,
-      rehypeExternalLinks,
-      rehypeCodeCopyButton,
-    ],
-    syntaxHighlight: {
-      type: 'shiki',
-      excludeLangs: ['mermaid'],
-    },
-    shikiConfig: {
-      // Available themes: https://shiki.style/themes
-      themes: {
-        light: 'github-light',
-        dark: 'github-dark',
-      },
-    },
-  },
-  vite: {
-    plugins: [
-      {
-        name: 'prefix-font-urls-with-base',
-        transform(code, id) {
-          if (!id.split('?')[0].endsWith('src/styles/font.css')) {
-            return null
-          }
-
-          return code.replace(/url\(\s*(['"]?)\/fonts\//g, `url($1${base}/fonts/`)
-        },
-      },
-    ],
-    build: {
-      chunkSizeWarningLimit: 600,
-    },
-  },
-  devToolbar: {
-    enabled: false,
-  },
-})
+	site: "https://example.com",
+	trailingSlash: "never",
+	i18n: {
+		...siteConfig.i18n,
+		routing: { redirectToDefaultLocale: false, prefixDefaultLocale: false }
+	},
+	markdown: {
+		remarkPlugins: [[GFM, { singleTilde: false }], ins, mark, CJK, [CJKStrikethrough, { singleTilde: false }], math, gemoji, footnote, [table, { colspanWithEmpty: true }], reading],
+		remarkRehype: {
+			footnoteLabel: null,
+			footnoteLabelTagName: "p",
+			footnoteLabelProperties: { className: ["hidden"] },
+			handlers: { ...tableHandler }
+		},
+		rehypePlugins: [ids, [anchor, { behavior: "wrap" }], [links, { target: "_blank", rel: ["nofollow", "noopener", "noreferrer"] }], katex, sectionize],
+		smartypants: false,
+		shikiConfig: { themes: { light: "github-light", dark: "dark-plus" } }
+	},
+	vite: {
+		// @ts-expect-error
+		plugins: [yaml(), tailwindcss()]
+	},
+	integrations: [svelte(), mdx(), sitemap(), swup({ globalInstance: true, preload: false, smoothScrolling: false, progress: true })]
+});

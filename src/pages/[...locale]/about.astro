@@ -1,0 +1,50 @@
+---
+import { getCollection, getEntry, render } from "astro:content";
+import { getRelativeLocaleUrl } from "astro:i18n";
+import config, { monolocale } from "$config";
+import Base from "$layouts/Base.astro";
+import Heatmap from "$components/Heatmap.astro";
+import Time from "$lib/time";
+import i18nit from "$i18n";
+
+export async function getStaticPaths() {
+	return config.i18n.locales.map(locale => ({ params: { locale: config.i18n.defaultLocale === locale ? undefined : locale } }));
+}
+
+const { locale = config.i18n.defaultLocale } = Astro.params;
+const t = i18nit(locale);
+const introduction = await getEntry("information", `${monolocale ? "" : `${locale}/`}introduction`);
+const { Content: Introduction } = introduction ? await render(introduction) : ({} as any);
+const notes = await getCollection("note", note => !note.data.draft && (monolocale || note.id.split("/")[0] === locale));
+const latest = [...notes].sort((a, b) => b.data.timestamp.getTime() - a.data.timestamp.getTime())[0];
+---
+
+<Base title={t("navigation.about")} {locale}>
+	<main class="flex flex-col gap-5 sm:gap-20 grow">
+		<h1 class="sr-only">{t("navigation.about")}</h1>
+		{introduction && <article class="markdown"><Introduction /></article>}
+		<header class="flex items-center justify-center flex-wrap-reverse grow-[0.6]">
+			<article class="me-auto font-cursive font-thin text-xl sm:text-2xl leading-loose">Security · AI Agent<br />Compliance · Industry</article>
+			<img src="/icons/logo-full.png" alt={config.title} width="100" />
+		</header>
+		{
+			latest && (
+				<footer class="flex items-center justify-center flex-wrap-reverse gap-10">
+					<Heatmap {locale} {notes} jottings={[]} />
+					<blockquote class="grow flex flex-col">
+						<h4>{t("home.latest")}</h4>
+						<div class="flex flex-col sm:flex-row justify-between gap-1 mt-1">
+							<a href={getRelativeLocaleUrl(locale, `/note/${monolocale ? latest.id : latest.id.split("/").slice(1).join("/")}`)} class="link">
+								{latest.data.series && `${latest.data.series} | `}{latest.data.title}
+							</a>
+							<div class="flex gap-1">
+								{latest.data.tags?.map(tag => <a href={`${getRelativeLocaleUrl(locale, "/note")}?tag=${encodeURIComponent(tag)}`} class="text-secondary text-sm link">#{tag}</a>)}
+							</div>
+						</div>
+						<time datetime={latest.data.timestamp.toISOString()} class="text-secondary font-mono text-xs">{Time.toString(latest.data.timestamp)}</time>
+					</blockquote>
+				</footer>
+			)
+		}
+	</main>
+</Base>

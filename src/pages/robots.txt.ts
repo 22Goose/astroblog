@@ -1,20 +1,19 @@
-import type { APIRoute } from 'astro'
-import { base } from '@/config'
+import type { APIRoute } from "astro";
 
 export const GET: APIRoute = ({ site }) => {
-  const sitemapURL = new URL('sitemap-index.xml', site)
+	const text = `
+User-agent: Googlebot
+User-agent: Bingbot
+User-agent: DuckDuckBot
+User-agent: archive.org_bot
+Allow: /
+Disallow: /cdn-cgi
 
-  const robotsTxt = [
-    'User-agent: *',
-    'Allow: /',
-    `Disallow: ${base}/~partytown/`,
-    '',
-    `Sitemap: ${sitemapURL.href}`,
-  ].join('\n')
+User-agent: *
+Disallow: /
 
-  return new Response(robotsTxt, {
-    headers: {
-      'Content-Type': 'text/plain; charset=utf-8',
-    },
-  })
-}
+Sitemap: ${new URL("sitemap-index.xml", site)}
+`;
+
+	return new Response(text);
+};
